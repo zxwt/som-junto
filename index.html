@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Som Junto</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: direto, tipo painel de estúdio de rádio
+   IDEA: uma mesa de transmissão "no ar"
+   PICTURE: o medidor de áudio ao vivo, grande
+   COLOUR: fundo grafite/branco, vermelho "no ar", azul de apoio
+   TYPE/LAYOUT: Sora; uma coluna central, abas Transmitir / Ouvir */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f4f2,#121315);--card:light-dark(#fff,#1c1e22);
+  --ink:light-dark(#141518,#f1f1ee);--mute:light-dark(#5d6068,#a3a6ad);
+  --line:light-dark(#dcdcd8,#2d3036);--red:#ff3b30;--blue:light-dark(#1f45ff,#6f8bff);--ok:#14a05a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Sora,system-ui,sans-serif;overflow-x:clip}
+main{max-width:680px;margin:0 auto;padding:clamp(24px,5vw,56px) 16px 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:24px}
+h1{font-size:clamp(32px,6vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:14px;font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute)}
+.pill.live .dot{background:var(--red);box-shadow:0 0 0 0 var(--red);animation:pulse 1.6s infinite}
+.pill.ok .dot{background:var(--ok)}
+.pill.err .dot{background:#e0a000}
+@keyframes pulse{70%{box-shadow:0 0 0 8px transparent}}
+@media(prefers-reduced-motion:reduce){.pill.live .dot{animation:none}}
+.tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px;margin-bottom:16px}
+.tabs button{border:0;background:none;color:var(--mute);font:600 16px Sora,sans-serif;padding:12px;border-radius:10px;cursor:pointer;min-height:44px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,4vw,28px)}
+.fig{position:relative;height:180px;border-radius:12px;background:light-dark(#f0f0ec,#141518);overflow:hidden;margin:18px 0}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.fig span{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute);font-size:14px;text-align:center;padding:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:12px;padding:12px 20px;min-height:48px;font:600 16px Sora,sans-serif;cursor:pointer;background:var(--red);color:#fff;width:100%}
+.btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.blue{background:var(--blue)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.tabs button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 200px}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 6px;color:var(--mute)}
+input[type=text]{width:100%;font:16px Sora,sans-serif;padding:12px 14px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.link{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.link input{flex:1 1 220px}.link .btn{flex:0 0 auto;width:auto}
+.stat{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px;color:var(--mute);margin:14px 0}
+.stat b{color:var(--ink);font-size:22px}
+.note{font-size:14px;color:var(--mute);margin:12px 0 0}
+.msg{font-size:15px;margin:12px 0 0;padding:10px 14px;border-radius:10px;background:light-dark(#fff4d6,#3a2f10);display:none}
+.msg.show{display:block}
+details{margin-top:24px;font-size:15px}summary{cursor:pointer;font-weight:600;min-height:32px}
+details li{margin:6px 0;color:var(--mute)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Som Junto</h1>
+  <span class="pill" id="pill"><span class="dot"></span><span id="status">Pronto</span></span>
+</header>
+
+<div class="tabs" role="tablist">
+  <button role="tab" id="tabT" aria-selected="true">Transmitir</button>
+  <button role="tab" id="tabO" aria-selected="false">Ouvir</button>
+</div>
+
+<section class="card" id="pT">
+  <p style="margin:0">Compartilhe o som do seu computador. Na janela que abrir, escolha <b>Tela inteira</b> e marque <b>Compartilhar áudio do sistema</b>. Se escolher uma guia, marque <b>Compartilhar áudio da guia</b>.</p>
+  <div class="fig"><canvas id="cvT"></canvas><span id="emT">O medidor aparece aqui quando o som estiver saindo</span></div>
+  <button class="btn" id="start">Começar a transmitir</button>
+  <div id="live" hidden>
+    <div class="stat"><span>Ouvintes conectados</span><b id="count">0</b></div>
+    <label for="share">Mande este link para o seu amigo</label>
+    <div class="link">
+      <input type="text" id="share" readonly>
+      <button class="btn blue" id="copy">Copiar</button>
+    </div>
+    <p class="note">Ou só o código: <b id="code"></b></p>
+    <p class="note" id="fileNote" hidden>Você abriu o arquivo direto do computador, então o link só funciona se o seu amigo tiver o mesmo arquivo. Nesse caso, mande o código. Hospedando a página (GitHub Pages, por exemplo), o link funciona direto.</p>
+    <button class="btn sec" id="stop" style="margin-top:16px">Parar transmissão</button>
+  </div>
+  <p class="msg" id="msgT"></p>
+</section>
+
+<section class="card" id="pO" hidden>
+  <label for="hostId">Código de quem está transmitindo</label>
+  <div class="link">
+    <input type="text" id="hostId" placeholder="cole o código aqui" autocomplete="off">
+    <button class="btn blue" id="listen">Ouvir</button>
+  </div>
+  <div class="fig"><canvas id="cvO"></canvas><span id="emO">Aguardando conexão</span></div>
+  <label for="vol">Volume</label>
+  <input type="range" id="vol" min="0" max="1" step="0.01" value="1">
+  <audio id="player" autoplay></audio>
+  <p class="msg" id="msgO"></p>
+</section>
+
+<details>
+  <summary>Dicas e problemas comuns</summary>
+  <ul>
+    <li>Use Chrome ou Edge para transmitir. Firefox e Safari não capturam o áudio do sistema.</li>
+    <li>No Windows dá para pegar o som do computador todo. No Mac e no Linux, só o de uma guia do navegador.</li>
+    <li>Se o seu amigo não ouvir nada, confira se a caixinha de áudio estava marcada ao começar.</li>
+    <li>Em algumas redes (faculdade, empresa) a conexão direta pode ser bloqueada. Tente outra rede ou o 4G.</li>
+    <li>Quem ouve não precisa de Chrome: qualquer navegador moderno funciona.</li>
+  </ul>
+</details>
+</main>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+// Pede áudio em estéreo e com taxa alta (bom para música)
+const SDP = s => s.replace(/useinbandfec=1/g, 'useinbandfec=1;stereo=1;sprop-stereo=1;maxaveragebitrate=256000');
+let peer = null, cap = null, audio = null, ctx = null, raf = {};
+const conns = new Map(), calls = new Map();
+
+function setStatus(t, kind){ $('status').textContent = t; $('pill').className = 'pill ' + (kind || ''); }
+function msg(el, t){ $(el).textContent = t || ''; $(el).classList.toggle('show', !!t); }
+
+function tab(which){
+  const t = which === 'T';
+  $('tabT').setAttribute('aria-selected', t); $('tabO').setAttribute('aria-selected', !t);
+  $('pT').hidden = !t; $('pO').hidden = t;
+}
+$('tabT').onclick = () => tab('T');
+$('tabO').onclick = () => tab('O');
+
+function newPeer(){
+  return new Promise((res, rej) => {
+    if (typeof Peer === 'undefined') return rej(new Error('Não consegui carregar a biblioteca PeerJS. Verifique a internet.'));
+    if (peer && !peer.destroyed && peer.id) return res(peer.id);
+    peer = new Peer();
+    peer.on('open', res);
+    peer.on('error', e => {
+      if (e.type === 'peer-unavailable') { msg('msgO', 'Código não encontrado. Confira se a outra pessoa ainda está transmitindo.'); setStatus('Não encontrado', 'err'); }
+      else { setStatus('Erro de conexão', 'err'); msg($('pT').hidden ? 'msgO' : 'msgT', 'Erro: ' + (e.message || e.type)); }
+      rej(e);
+    });
+    peer.on('disconnected', () => { try { peer.reconnect(); } catch(_){} });
+  });
+}
+
+/* Medidor de áudio */
+function meter(stream, cv, emId){
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  const an = ctx.createAnalyser(); an.fftSize = 256; an.smoothingTimeConstant = .75;
+  ctx.createMediaStreamSource(stream).connect(an);
+  const data = new Uint8Array(an.frequencyBinCount);
+  $(emId).hidden = true;
+  const g = cv.getContext('2d');
+  cancelAnimationFrame(raf[cv.id]);
+  const draw = () => {
+    const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+    an.getByteFrequencyData(data);
+    const n = W < 420 ? 32 : 56, gap = 3, bw = (W - gap * (n - 1)) / n;
+    const col = cv.id === 'cvT' ? '#ff3b30' : getComputedStyle(document.documentElement).getPropertyValue('--blue').trim() || '#1f45ff';
+    g.fillStyle = col;
+    for (let i = 0; i < n; i++) {
+      const v = data[Math.floor(i * data.length * .8 / n)] / 255;
+      const h = Math.max(3, v * (H - 16));
+      g.globalAlpha = .35 + v * .65;
+      g.beginPath(); g.roundRect ? g.roundRect(i * (bw + gap), (H - h) / 2, bw, h, 3) : g.rect(i * (bw + gap), (H - h) / 2, bw, h); g.fill();
+    }
+    raf[cv.id] = requestAnimationFrame(draw);
+  };
+  draw();
+}
+function clearMeter(cv, emId, text){
+  cancelAnimationFrame(raf[cv.id]);
+  cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+  $(emId).hidden = false; $(emId).textContent = text;
+}
+
+/* ---------- Transmitir ---------- */
+function updateCount(){ $('count').textContent = calls.size; }
+function callListener(id){
+  if (!audio || calls.has(id)) return;
+  const c = peer.call(id, audio, { sdpTransform: SDP });
+  if (!c) return;
+  calls.set(id, c); updateCount();
+  c.on('close', () => { calls.delete(id); updateCount(); });
+  c.on('error', () => { calls.delete(id); updateCount(); });
+}
+
+$('start').onclick = async () => {
+  msg('msgT');
+  if (!navigator.mediaDevices?.getDisplayMedia) { msg('msgT', 'Este navegador não permite capturar áudio. Use Chrome ou Edge no computador.'); return; }
+  $('start').disabled = true;
+  try {
+    cap = await navigator.mediaDevices.getDisplayMedia({
+      video: true,
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      systemAudio: 'include'
+    });
+  } catch (e) {
+    $('start').disabled = false;
+    msg('msgT', 'Compartilhamento cancelado.'); return;
+  }
+  const at = cap.getAudioTracks();
+  if (!at.length) {
+    cap.getTracks().forEach(t => t.stop()); cap = null;
+    $('start').disabled = false;
+    msg('msgT', 'Nenhum áudio veio junto. Tente de novo e marque a opção de compartilhar áudio na janela.');
+    return;
+  }
+  audio = new MediaStream(at);
+  cap.getTracks().forEach(t => t.addEventListener('ended', stop));
+  meter(audio, $('cvT'), 'emT');
+  setStatus('Conectando…');
+  try {
+    const id = await newPeer();
+    if (!peer._hostReady) {
+      peer._hostReady = true;
+      peer.on('connection', conn => {
+        conn.on('open', () => { conns.set(conn.peer, conn); callListener(conn.peer); });
+        conn.on('close', () => { conns.delete(conn.peer); const c = calls.get(conn.peer); if (c) c.close(); calls.delete(conn.peer); updateCount(); });
+      });
+    }
+    // quem já estava esperando recebe o som agora
+    conns.forEach((_, pid) => callListener(pid));
+    const base = location.href.split('#')[0];
+    $('share').value = base + '#' + id;
+    $('code').textContent = id;
+    $('fileNote').hidden = location.protocol !== 'file:';
+    $('start').hidden = true; $('live').hidden = false;
+    setStatus('No ar', 'live');
+  } catch (e) { stop(); }
+};
+
+function stop(){
+  if (!cap && !audio) return;
+  cap?.getTracks().forEach(t => t.stop()); cap = null; audio = null;
+  calls.forEach(c => c.close()); calls.clear();
+  conns.forEach(c => { try { c.send('fim'); } catch(_){} });
+  updateCount();
+  clearMeter($('cvT'), 'emT', 'Transmissão parada');
+  $('start').hidden = false; $('start').disabled = false; $('live').hidden = true;
+  setStatus('Pronto');
+}
+$('stop').onclick = stop;
+
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('share').value); }
+  catch (_) { $('share').select(); document.execCommand('copy'); }
+  $('copy').textContent = 'Copiado!';
+  setTimeout(() => $('copy').textContent = 'Copiar', 1600);
+};
+
+/* ---------- Ouvir ---------- */
+let hostConn = null;
+$('listen').onclick = async () => {
+  const hid = $('hostId').value.trim().replace(/^.*#/, '');
+  msg('msgO');
+  if (!hid) { msg('msgO', 'Cole o código ou o link de quem está transmitindo.'); return; }
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume();
+  $('player').play().catch(() => {});
+  $('listen').disabled = true;
+  setStatus('Conectando…');
+  try {
+    await newPeer();
+    if (!peer._listenReady) {
+      peer._listenReady = true;
+      peer.on('call', c => {
+        c.answer(undefined, { sdpTransform: SDP });
+        c.on('stream', s => {
+          $('player').srcObject = s;
+          $('player').play().catch(() => msg('msgO', 'Clique em qualquer lugar da página para liberar o som.'));
+          meter(s, $('cvO'), 'emO');
+          setStatus('Ouvindo', 'ok');
+        });
+        c.on('close', ended);
+      });
+    }
+    hostConn?.close();
+    hostConn = peer.connect(hid, { reliable: true });
+    hostConn.on('open', () => { setStatus('Conectado', 'ok'); $('emO').textContent = 'Conectado. Esperando o som chegar…'; });
+    hostConn.on('data', d => { if (d === 'fim') ended(); });
+    hostConn.on('close', ended);
+  } catch (_) {}
+  $('listen').disabled = false;
+};
+function ended(){
+  $('player').srcObject = null;
+  clearMeter($('cvO'), 'emO', 'A transmissão terminou');
+  setStatus('Pronto');
+}
+document.addEventListener('click', () => { if ($('player').srcObject && $('player').paused) $('player').play().catch(() => {}); });
+$('vol').oninput = e => { $('player').volume = +e.target.value; };
+$('hostId').addEventListener('keydown', e => { if (e.key === 'Enter') $('listen').click(); });
+
+/* Abriu pelo link do amigo? Vai direto para "Ouvir" */
+if (location.hash.length > 1) { tab('O'); $('hostId').value = decodeURIComponent(location.hash.slice(1)); }
+}
+</script>
+</body>
+</html>
